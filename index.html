@@ -135,7 +135,7 @@ table{font-size:.9rem}.sub{color:#707070}.ver{color:#707070}
 <dialog id="dlg"><div class="dh"><b id="dt" style="font-weight:500;letter-spacing:.1em;text-transform:uppercase"></b><button class="fsb" id="fsb" onclick="toggleFs()" title="Full screen">&#x26F6; <span id="fst">Full screen</span></button><button class="x" onclick="dlg.close()">&times;</button></div><div class="db" id="db"></div></dialog>
 
 <script>
-const VERSION='1.9.6';const NEED_BACKEND='1.9.3';const CORE=['lights','brakes','tyres','leaks','body','plate'];const PARKNA=['contain','elcb','rev','chock','jack','ivms','cargo','cones','rotary','spark','fire','aid','triangle','horn','belts','mirrors','glass','interior','hyd','steer','safety','alarms','rops','guards','under','rope'];const NAOK=['contain','elcb','rev','chock','jack','ivms','cargo','cones','rotary','spark'];const AGEMAX={Vehicle:5,'Heavy Equipment':10};;
+const VERSION='1.9.7';const NEED_BACKEND='1.9.4';const CORE=['lights','brakes','tyres','leaks','body','plate'];const PARKNA=['contain','elcb','rev','chock','jack','ivms','cargo','cones','rotary','spark','fire','aid','triangle','horn','belts','mirrors','glass','interior','hyd','steer','safety','alarms','rops','guards','under','rope'];const NAOK=['contain','elcb','rev','chock','jack','ivms','cargo','cones','rotary','spark'];const AGEMAX={Vehicle:5,'Heavy Equipment':10};;
 // After deploying Code.gs as a Web app (Execute as: Me, Access: Anyone), paste its full /exec URL here:
 const API_URL='https://script.google.com/macros/s/AKfycbxWyZ5MuhgasEb7NJUqm-z03vsyjqIe4jgYQOxF30litJyGOJqP0VY_F_N5W3nSdGqx/exec';
 // EcoOils wordmark (cropped from the Mentari logo). "PROJECT" in logo yellow is stretched under it to the same width.
@@ -277,7 +277,7 @@ async function vrSend(){vrKeep();if(!VR.company||!VR.email){note='!'+t('vrfill')
 async function vrSubmit(){vrKeep();
   try{const ph=VR.cc==='other'?VR.phone:VR.cc+' '+String(VR.phone||'').replace(/^0+/,'');
     const r=await api('vendorRegister',{company:VR.company,contact:VR.contact,phone:ph,phoneOther:VR.cc==='other',email:VR.email,code:VR.code,pin:VR.pin,plate:VR.plate,make:VR.make,year:VR.year,drivers:VR.drivers,tripDate:VR.tripDate,route:VR.route,pax:VR.pax,dayPhone:VR.dayPhone});
-    token=r.token;user=r.user;VR={cc:'+62'};try{sessionStorage.setItem('evr_tok',token);}catch(_){}
+    token=r.token;user=r.user;VR={cc:'+62'};try{localStorage.setItem('evr_tok',token);localStorage.setItem('evr_keep','1');}catch(_){}
     await load();tab='register';render();if(r.id)openItem(r.id);}
   catch(e){errNote(e);renderVreg();}}
 function vbanner(){if(!user||!user.vendor)return;const ok=user.vendorStatus==='Approved',L=TLK.url&&TLK.mod==='ext';$('#app').insertAdjacentHTML('afterbegin',`<div class="msg ${ok?'':'nx2'}" style="margin-bottom:10px"><b>${esc(t(ok?'vrok':'vrpend'))}</b> ${t('vrtripend')}: <b>${esc(user.tripDate||'')}</b></div><div class="card" style="margin-bottom:10px"><div class="hint" style="white-space:normal">${t('vtlnote')}</div><div class="row"><button class="btn sec sm" onclick="vtlMake()">${t('vtlbtn')}</button></div>${L?`<div style="margin-top:8px"><input id="vtl_u" readonly value="${esc(TLK.url)}" onclick="this.select()"><div class="hint">${t('tlexp')} ${esc(TLK.exp)}</div><div class="row"><button class="btn sm" onclick="vtlCopy()">${t('tlcopy')}</button><button class="btn sm" onclick="tlWa()">WhatsApp</button>${navigator.share?`<button class="btn sec sm" onclick="tlShare()">${t('tlshare')}</button>`:''}</div></div>`:''}</div>`);}

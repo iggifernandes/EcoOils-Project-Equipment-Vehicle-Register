@@ -1,5 +1,5 @@
-// VERSION 1.9.3 | Heavy Equipment & Vehicle Register backend | 2026-11-28
-const VERSION = '1.9.3';
+// VERSION 1.9.4 | Heavy Equipment & Vehicle Register backend | 2026-11-28
+const VERSION = '1.9.4';
 const SESSION_DAYS = 30; // how long a sign-in stays valid on a device
 const DOC_FOLDER_ID = '1V4oGSyvksaeVSVuAS5dRdMwiHJoGArPc'; // Drive folder "Equipment-&-Vehicle-Register": uploaded documents are stored here, one subfolder per entry
 const ADMIN_EMAIL = 'Ignatius.Ambrosio@ecooils.com.my'; // seeded as first HSSE user by setup()
@@ -436,18 +436,24 @@ function vendorDup_(company, email) {
   const dom = em.split('@')[1], same = 'A company with this name or email is already registered. Use that account (Sign in / Forgot PIN) or contact HSSE.';
   if (dom.indexOf('ecooils') === 0) throw new Error('Use the vendor\'s own email address, not an EcoOils address');
   if (CORE_COS.some(n => coSame_(key, coKey_(n)))) throw new Error(same);
-  const us = sheet('Users').getDataRange().getValues();
+  const us = sheet('Users').getDataRange().getValues(), eqCo = {};
+  readAll('Equipment', EQ_H).forEach(x => { if (x.Status !== 'Void') eqCo[norm(x.Company)] = 1; });
+  let reuse = 0;
   for (let i = 1; i < us.length; i++) {
-    if (norm(us[i][0]) === em) throw new Error(same);
+    const mine = norm(us[i][0]) === em, role = norm(us[i][2]), act = String(us[i][4]).toUpperCase();
+    // the same person may take over his own row if it is a rejected vendor, or an unused company login (no equipment yet, not an officer)
+    const free = mine && !!us[i][3] && CORE_COS.every(n => !coSame_(coKey_(us[i][3]), coKey_(n))) && ((role === 'vendor' && act === 'FALSE') || (['admin', 'hsse', 'ic'].indexOf(role) >= 0 && !eqCo[norm(us[i][3])]));
+    if (free) { reuse = i + 1; continue; }
+    if (mine) throw new Error(same);
     if (us[i][3] && coSame_(key, coKey_(us[i][3]))) throw new Error(same);
   }
   vendorRows_().forEach(v => {
-    if (v.Status === 'Rejected' && norm(v.Email) !== em) return;
+    if (v.Status === 'Rejected') return;
     if (norm(v.Email) === em || coSame_(key, v.CompanyKey || coKey_(v.Company))) throw new Error(same);
     const vd = norm(v.Email).split('@')[1];
     if (vd && vd === dom && FREE_MAIL.indexOf(dom) < 0) throw new Error(same);
   });
-  return { co: co, key: key, em: em };
+  return { co: co, key: key, em: em, reuse: reuse };
 }
 function vendorCode(email, company) {
   const d = vendorDup_(company, email), cache = CacheService.getScriptCache(), rk = 'vrl_' + d.em, n = Number(cache.get(rk) || 0);
@@ -476,7 +482,8 @@ function vendorRegister(p) {
   const dup = readAll('Equipment', EQ_H).filter(x => x.PlateSerial === plate && x.Status !== 'Void')[0];
   if (dup) throw new Error('This bus is already registered');
   const salt = Utilities.getUuid(), now = iso(), vid = 'VND-' + Utilities.getUuid().slice(0, 6).toUpperCase();
-  sheet('Users').appendRow([d.em, contact, 'Vendor', d.co, 'TRUE', salt, hash(salt, String(p.pin))]);
+  if (d.reuse) sheet('Users').getRange(d.reuse, 1, 1, 7).setValues([[d.em, contact, 'Vendor', d.co, 'TRUE', salt, hash(salt, String(p.pin))]]);
+  else sheet('Users').appendRow([d.em, contact, 'Vendor', d.co, 'TRUE', salt, hash(salt, String(p.pin))]);
   const item = { Status: 'Draft', LocationStatus: 'Off-site', PlateSerial: plate, UpdatedAt: now, Category: 'Vehicle', Type: 'Bus / minibus', MakeModel: String(p.make || '').trim().slice(0, 80), OperatorName: drivers.split(/[,;\n]/)[0].trim(), OperatorLicenceClass: 'B2', YearMfg: yr, CertOutside: '', SiteUse: 'offsite', Company: d.co,
     Remarks: 'One-time trip ' + trip + ' | ' + route + ' | ' + pax + ' passengers | drivers: ' + drivers + ' | day phone: ' + (day || phone) };
   item.ID = nextId('Vehicle');
