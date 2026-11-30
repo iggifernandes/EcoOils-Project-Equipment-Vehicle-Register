@@ -1,5 +1,5 @@
-// VERSION 1.9.4 | Heavy Equipment & Vehicle Register backend | 2026-11-28
-const VERSION = '1.9.4';
+// VERSION 1.9.5 | Heavy Equipment & Vehicle Register backend | 2026-11-28
+const VERSION = '1.9.5';
 const SESSION_DAYS = 30; // how long a sign-in stays valid on a device
 const DOC_FOLDER_ID = '1V4oGSyvksaeVSVuAS5dRdMwiHJoGArPc'; // Drive folder "Equipment-&-Vehicle-Register": uploaded documents are stored here, one subfolder per entry
 const ADMIN_EMAIL = 'Ignatius.Ambrosio@ecooils.com.my'; // seeded as first HSSE user by setup()
@@ -166,6 +166,7 @@ function doPost(e) {
         case 'removeContact':  return out(removeContact(user, r.contactId));
         case 'gradeTraining':  return out(gradeTraining(user, r.answers, r.module));
         case 'listVendors':    return out(listVendors(user));
+        case 'issueCode':      return out(issueCode(user, r.email));
         case 'decideVendor':   return out(decideVendor(user, r));
         case 'saveTraining':   return out(saveTraining(user, r));
         case 'createTrainLink': return out(createTrainLink(user, r));
@@ -495,6 +496,18 @@ function vendorRegister(p) {
   try { alertHSSE('New external vendor registered: ' + d.co, 'Company: ' + d.co + '\nContact: ' + contact + ' ' + phone + ' ' + d.em + '\nTrip: ' + trip + ' | ' + route + ' | ' + pax + ' passengers\nBus: ' + plate + ' (' + item.ID + ')\nOpen the app > Admin > External vendors to review and approve.'); } catch (e) { /* mail failure must not block registration */ }
   const u = findUser(d.em);
   return { ok: true, token: newSession(d.em, 1), user: userObj(u), id: item.ID };
+}
+// Manager hands a one-time code to someone who cannot receive email (e.g. a hired vendor). The person still sets his OWN PIN via
+// Sign in > Forgot PIN > enter email + this code. No PIN is ever typed or stored by the manager. Valid 2 hours, works once.
+function issueCode(user, email) {
+  needManager(user);
+  const u = findUser(email);
+  if (!u) throw new Error('No login found for this email');
+  if (norm(u.vals[0]) === norm(ADMIN_EMAIL)) throw new Error('Not for the Manager account');
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  CacheService.getScriptCache().put('reset_' + norm(u.vals[0]), code, 7200);
+  audit(user, 'issueCode', '', u.vals[0]);
+  return { ok: true, code: code, email: u.vals[0], name: u.vals[1], company: u.vals[3] };
 }
 function listVendors(user) {
   needManager(user);
