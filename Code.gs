@@ -1,5 +1,5 @@
-// VERSION 1.9.5 | Heavy Equipment & Vehicle Register backend | 2026-11-28
-const VERSION = '1.9.5';
+// VERSION 1.9.6 | Heavy Equipment & Vehicle Register backend | 2026-11-28
+const VERSION = '1.9.6';
 const SESSION_DAYS = 30; // how long a sign-in stays valid on a device
 const DOC_FOLDER_ID = '1V4oGSyvksaeVSVuAS5dRdMwiHJoGArPc'; // Drive folder "Equipment-&-Vehicle-Register": uploaded documents are stored here, one subfolder per entry
 const ADMIN_EMAIL = 'Ignatius.Ambrosio@ecooils.com.my'; // seeded as first HSSE user by setup()
@@ -166,7 +166,7 @@ function doPost(e) {
         case 'removeContact':  return out(removeContact(user, r.contactId));
         case 'gradeTraining':  return out(gradeTraining(user, r.answers, r.module));
         case 'listVendors':    return out(listVendors(user));
-        case 'issueCode':      return out(issueCode(user, r.email));
+        case 'issueCode':      return out(issueCode(user, r.email, r.send));
         case 'decideVendor':   return out(decideVendor(user, r));
         case 'saveTraining':   return out(saveTraining(user, r));
         case 'createTrainLink': return out(createTrainLink(user, r));
@@ -499,15 +499,17 @@ function vendorRegister(p) {
 }
 // Manager hands a one-time code to someone who cannot receive email (e.g. a hired vendor). The person still sets his OWN PIN via
 // Sign in > Forgot PIN > enter email + this code. No PIN is ever typed or stored by the manager. Valid 2 hours, works once.
-function issueCode(user, email) {
+function issueCode(user, email, send) {
   needManager(user);
   const u = findUser(email);
   if (!u) throw new Error('No login found for this email');
   if (norm(u.vals[0]) === norm(ADMIN_EMAIL)) throw new Error('Not for the Manager account');
   const code = String(Math.floor(100000 + Math.random() * 900000));
   CacheService.getScriptCache().put('reset_' + norm(u.vals[0]), code, 7200);
-  audit(user, 'issueCode', '', u.vals[0]);
-  return { ok: true, code: code, email: u.vals[0], name: u.vals[1], company: u.vals[3] };
+  audit(user, 'issueCode', '', u.vals[0] + (send ? ' (emailed)' : ''));
+  if (send) sendMail(u.vals[0], 'Heavy Equipment & Vehicle Register - one-time login code',
+    'HSSE has created a one-time login code for you: ' + code + '\nIt is valid for 2 hours and works once.\n\n1. Open the Heavy Equipment & Vehicle Register link you were given.\n2. Tap "Forgot PIN", then "I already have a code".\n3. Enter this email address, the code, and a PIN of your own choice (4 to 8 digits).\n4. Sign in with your new PIN.');
+  return { ok: true, sent: !!send, code: code, email: u.vals[0], name: u.vals[1], company: u.vals[3] };
 }
 function listVendors(user) {
   needManager(user);
